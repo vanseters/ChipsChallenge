@@ -23,6 +23,11 @@ and `CANYON.MID` (one of the three songs). If they are in the folder or .zip you
 placed in the emulated `C:\WINDOWS`; without them those sounds are silent and the game plays its
 other songs, as it would on a PC that lacked them.
 
+For a private copy, the game files can also travel inside the app: put them in
+`Chip's Challenge.app/Contents/Resources/Game` (re-sign the app afterwards, e.g.
+`codesign --force --deep -s - "Chip's Challenge.app"`), or in a `Game` folder next to the program
+on Windows/Linux. They are imported on first launch.
+
 Music and sound effects start off, as in the original; switch them on in the **Options** menu.
 Your progress, passwords and best times are kept in `C:\WINDOWS\ENTPACK.INI` in the data folder.
 

@@ -144,6 +144,19 @@ int main(int argc, char** argv) {
             if (headless) return 1;
         }
     }
+    // A private build can carry the game files: Contents/Resources/Game in the Mac app, or a Game
+    // folder next to the program elsewhere. They are imported on first launch like a chosen copy.
+    if (!gameImported(g_dataDir) && importPath.empty()) {
+        if (char* b = SDL_GetBasePath()) {
+            std::string bundled = std::string(b) + "Game";
+            SDL_free(b);
+            std::error_code ec;
+            if (std::filesystem::exists(std::filesystem::u8path(bundled) / "CHIPS.EXE", ec)) {
+                std::string err;
+                if (!importGame(bundled, g_dataDir, err)) logf("bundled game files: %s", err.c_str());
+            }
+        }
+    }
     if (!gameImported(g_dataDir)) {
         if (headless) { fprintf(stderr, "game not imported (use --import)\n"); return 1; }
         std::string err;
