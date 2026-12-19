@@ -92,15 +92,15 @@ void registerStubs(Emu& e) {
     }
 }
 
-void registerVbApi(Emu& e);
 void registerUser2(Emu& e);
 void registerGdi2(Emu& e);
+void registerKernel2(Emu& e);
 void registerChipsApi(Emu& e);
 
 void registerExtra(Emu& e) {
     registerModuleApi(e);
-    registerVbApi(e);
     registerUser2(e);
+    registerKernel2(e);
     registerGdi2(e);
     registerChipsApi(e);
     registerStubs(e);

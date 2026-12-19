@@ -1,0 +1,53 @@
+name: Problem report
+description: Something doesn't work or looks/sounds different from the original game
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **don't attach game files (CHIPS.EXE, CHIPS.DAT, …) or your ENTPACK.INI**. The game files are
+        copyrighted, and the log below is usually all that's needed.
+
+        The log is `chips.log` in the data folder:
+        - Mac: `~/Library/Application Support/Microsoft Entertainment Pack/Chips Challenge/`
+        - Windows: `%APPDATA%\Microsoft Entertainment Pack\Chips Challenge\`
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options:
+        - Mac (Apple Silicon)
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Port version
+      description: The first line of chips.log, e.g. "Chip's Challenge port 1.0.1; CHIPS.EXE 267776 bytes, FNV-1a bbfe863c"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Which level were you on, and what did you do? An error message or a screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: chips.log
+      description: Paste the whole file. It's replaced every launch, so copy it before starting the game again.
+      render: text
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checks
+      options:
+        - label: I'm using my own copy of the game.
+          required: true
+        - label: I haven't attached any game files.
+          required: true

@@ -1,79 +1,179 @@
-# Chip's Challenge for macOS (Apple Silicon) and Windows
+# Chip's Challenge: native port
 
-A native port of **Chip's Challenge** for Windows 3.1 (Microsoft Entertainment Pack 4, 1992) to
-macOS on Apple Silicon, with Windows and Linux builds from the same source.
+**Chip's Challenge** for Windows 3.1 (Microsoft Entertainment Pack 4, 1992) for modern **macOS (Apple Silicon)**
+and **Windows 10/11**, built by reverse-engineering the original 16-bit Windows release.
 
-It is not a remake. The port runs the original `CHIPS.EXE` and `WEP4UTIL.DLL` from your own copy
-of the game in a purpose-built Windows 3.1 runtime, so the levels, the rules (including every
-quirk of the Microsoft ruleset), the graphics, the dialogs and the timing are the original game's.
-Nothing from the game is included here: the first launch asks for your copy.
+![Level 4 of Chip's Challenge, running in the port](docs/screenshot.jpg)
 
-**Downloads:** see the [Releases page](../../releases/latest).
+*Level 4, running in the port. Game artwork © Epyx and Microsoft.*
 
-## What you need
+**You need your own copy of the game.** Apart from the screenshot above, nothing from the game is included in this
+repository or in the downloads. On first launch the app asks for your game files (the .zip, or the folder with
+`CHIPS.EXE`, `CHIPS.DAT` and `WEP4UTIL.DLL`) and copies them.
 
-Your *Chip's Challenge* files: the .zip archive, or the folder holding `CHIPS.EXE`, `CHIPS.DAT`
-and `WEP4UTIL.DLL` (the .WAV and .MID files and `CHIPS.HLP` are used too). On first launch choose
-the .zip or `CHIPS.EXE`, or drag either onto the window. The files are copied into the app's data
-folder (`~/Library/Application Support/Microsoft Entertainment Pack/Chips Challenge` on a Mac), as
-drive `C:\WEP4`.
+**Tested on:** macOS on Apple Silicon (confirmed working, 2026-12-19: game, music and sound effects).
 
-The game also uses two files from Windows 3.1 itself: `CHIMES.WAV` (socket and "sound on" sounds)
-and `CANYON.MID` (one of the three songs). If they are in the folder or .zip you import, they are
-placed in the emulated `C:\WINDOWS`; without them those sounds are silent and the game plays its
-other songs, as it would on a PC that lacked them.
+## Play it
 
-For a private copy, the game files can also travel inside the app: put them in
-`Chip's Challenge.app/Contents/Resources/Game` (re-sign the app afterwards, e.g.
-`codesign --force --deep -s - "Chip's Challenge.app"`), or in a `Game` folder next to the program
-on Windows/Linux. They are imported on first launch.
+### What you need
 
-Music and sound effects start off, as in the original; switch them on in the **Options** menu.
-Your progress, passwords and best times are kept in `C:\WINDOWS\ENTPACK.INI` in the data folder.
+* A Mac with Apple Silicon (M1 or newer) running macOS 11 Big Sur or later, **or** a 64-bit Windows 10/11 PC.
+* Your *Chip's Challenge* files for Windows 3.1, from Microsoft Entertainment Pack 4 or The Best of Microsoft
+  Entertainment Pack: `CHIPS.EXE`, `CHIPS.DAT`, `WEP4UTIL.DLL`, and ideally `CHIPS.HLP` and the `.WAV`/`.MID` files.
+
+### Download and install
+
+Get the latest release from the [Releases page](https://github.com/vanseters/ChipsChallenge/releases/latest).
+
+**Mac**
+1. Download **ChipsChallenge-Mac.dmg** and open it.
+2. Drag **Chip's Challenge** onto the **Applications** folder, then open it from Applications.
+3. The first time, macOS says it can't verify the app. Click **Done**, open **System Settings → Privacy & Security**,
+   scroll down and click **Open Anyway**. You only need to do this once.
+
+**Windows**
+1. Download **ChipsChallenge-Windows.exe** (if your browser warns about it, choose **Keep**). There is nothing to
+   install.
+2. Double-click it. If a blue "Windows protected your PC" box appears, click **More info → Run anyway**. You only
+   need to do this once.
+
+### First launch: import your game files
+
+Click **Choose game files…** and select the .zip, or `CHIPS.EXE` in the game's folder (you can also drag either onto
+the window). The files are copied in a moment, then the game starts.
+
+The game also uses two files from Windows 3.1 itself: `CHIMES.WAV` (the chip socket) and `CANYON.MID` (one of the
+three songs). If they're in the folder or .zip you import, they're placed in the game's own `C:\WINDOWS`. Without
+them those sounds are silent and the game plays its other songs, as on a PC that lacked them.
+
+**A private, ready-to-play copy:** game files placed in `Chip's Challenge.app/Contents/Resources/Game` (Mac; re-sign
+the app afterwards with `codesign --force --deep -s - "Chip's Challenge.app"`) or in a `Game` folder next to the
+program (Windows) are imported on first launch without asking. Don't share such a copy: it contains the game.
+
+The app has no artwork of its own. Once the files are imported, it uses the game's icon of Chip from your
+`CHIPS.EXE` for its window, the Dock and the taskbar. On the Mac it also gives **Chip's Challenge.app** that icon in
+Finder.
+
+## Playing
+
+* Move Chip with the **arrow keys**. Holding a key keeps him walking, at the original Windows 3.1 pace.
+* **Music and sound effects start switched off**, as in the original: turn them on in the **Options** menu.
+* The **Game**, **Options**, **Level** and **Help** menus are the originals: passwords and **Go To**, **Best Times**,
+  **Pause**, colour on/off, and the original help file in a built-in viewer.
+
+### Where your data lives
+
+The imported game files, your progress, passwords and best times (`C/WINDOWS/ENTPACK.INI`) and a log file
+(`chips.log`) are kept in:
+
+* Mac: `~/Library/Application Support/Microsoft Entertainment Pack/Chips Challenge/` (in Finder: **Go → Go to
+  Folder…** and paste the path)
+* Windows: `%APPDATA%\Microsoft Entertainment Pack\Chips Challenge\` (paste into the File Explorer address bar)
+
+## Troubleshooting
+
+* **Mac: "Chip's Challenge is damaged and can't be opened."** macOS says this about some downloaded apps that aren't
+  signed with a paid certificate. Open **Terminal** and run `xattr -cr "/Applications/Chip's Challenge.app"`, then
+  open the app again.
+* **No music or sound:** switch on **Options → Background Music** and **Options → Sound Effects**.
+* **"Could not import the game files."** Choose the .zip of *Chip's Challenge* for Windows 3.1, or `CHIPS.EXE` in
+  its folder. The DOS version's files (`.PAC`/`.PAK`) can't be used.
+* **Start over / re-import the game:** quit the game and delete the folder above (back up `ENTPACK.INI` first if you
+  want to keep your progress), then launch the game again.
+* **Other problems:** [report it here](https://github.com/vanseters/ChipsChallenge/issues/new/choose). The form asks
+  for `chips.log` from the folder above. Please don't attach game files.
 
 ## How it works
 
-- **CPU:** an interpreter for the 16-bit x86 code (real/protected-mode 286/386 instructions used
-  by Windows 3.1 programs), running the game's own code segments.
-- **Windows 3.1:** native KERNEL, USER, GDI, MMSYSTEM and WinHelp written for this runtime: NE
-  module loader (the game loads its `WEP4UTIL.DLL` and `MMSYSTEM.DLL` like on Windows), window
-  manager, menus, dialogs and controls with the Windows 3.1 look, GDI on a 640×480 256-colour
-  screen (DIBs including RLE4/RLE8), private profile (INI) files.
-- **Timing:** USER timers follow Windows 3.1's model: they are driven by the PC timer tick
-  (18.2 Hz, 54.925 ms) and fire on tick boundaries, so the game's 110 ms timer gives an in-game
-  second of 1.0985 s, exactly as under Windows 3.1 (later versions of Windows ran the game at
-  different speeds). `GetTickCount` advances once per tick, as it did.
-- **Keyboard:** key autorepeat is generated the way the PC keyboard did under Windows 3.1, with the
-  Control Panel delay and rate (`KeyboardDelay`/`KeyboardSpeed` in WIN.INI) rather than the Mac's
-  repeat settings. The game shortens the delay while it is active through
-  `SystemParametersInfo`, exactly as it did on Windows.
-- **Sound:** `sndPlaySound` for the effects; the MCI sequencer plays the MIDI songs. They go
-  through the system's General MIDI synthesizer (Apple's DLS synth on macOS, the MIDI Mapper on
-  Windows) set up like the Windows 3.1 MIDI Mapper's "Extended MIDI" setup: channels 1–10 are
-  played and 11–16 are not. (Microsoft's MIDI files carry each part twice, on 1–10 for General MIDI
-  synths and on 13–16 for FM cards.)
-- **Help:** a WinHelp viewer that reads the game's WinHelp 3.0 `CHIPS.HLP` (topics, jumps,
-  keyword lookups from the Help menu).
+Chip's Challenge is a 16-bit Windows 3.1 program (`CHIPS.EXE`) with a helper DLL shared by the Entertainment Pack
+games (`WEP4UTIL.DLL`: About box, help, gray dialogs). It draws its tiles from RLE-compressed bitmaps, paces the game
+with a 110 ms Windows timer and plays MIDI music through the MCI sequencer.
 
-The window shows the game's own window (menu bar and play area) scaled up with sharp pixels.
-⌘Q quits; Ctrl+⌘F switches full screen.
+Instead of a rewrite of the game's logic, this port runs the **game's own code from your copy** inside a small,
+purpose-built 16-bit Windows: an x86 interpreter plus native reimplementations of the parts of Windows 3.1 the game
+uses (KERNEL, USER, GDI, MMSYSTEM and WinHelp), drawn with SDL2. That keeps every level and rule exactly as shipped,
+including the well-known quirks of the Microsoft ruleset.
 
-## Building
+What makes it play like the original:
 
-Needs CMake 3.20+ and a C++17 compiler. SDL2 and FreeType are downloaded and built automatically.
+* **Timing:** Windows 3.1 drove timers from the PC's 18.2 Hz clock tick (54.925 ms), so the game's 110 ms timer fired
+  every two ticks: an in-game second lasted 1.0985 s. The port follows the same tick model. Later Windows versions ran
+  the game at a different speed.
+* **Keyboard:** Chip moves on keyboard auto-repeat. The port repeats keys the way a PC under Windows 3.1 did (the
+  Control Panel delay and rate), not at the Mac's own repeat rate, and honours the game's request for the shortest
+  delay while it's in front.
+* **Music:** the MIDI songs play through the system's General MIDI synthesizer (Apple's built-in synth on the Mac),
+  set up like the Windows 3.1 MIDI Mapper's "Extended MIDI" setup: channels 1–10 are played. Microsoft's files carry
+  each part twice, on 1–10 for General MIDI and on 13–16 for FM sound cards.
+* **Help:** a viewer for the game's WinHelp 3.0 file, with its jumps and the Help menu's keyword lookups.
+
+### What's different from the original
+
+* The help viewer is simpler than Windows 3.1's WinHelp window (no Search, History or Bookmark menus).
+* Menus, dialogs and system text use the Windows 3.1 look with open-licensed fonts instead of the Windows system
+  fonts.
+* The window shows only the game (its menu bar and play area), scaled up with sharp pixels. ⌘Q quits; Ctrl+⌘F
+  switches full screen.
+
+## Building from source
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j 8
+# macOS (Apple Silicon): needs the Xcode command line tools (xcode-select --install)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build build -j
+open build/ChipsChallenge.app
+
+# Windows: Visual Studio 2022 (Desktop development with C++) or the VS Build Tools
+cmake -S . -B build -A x64
+cmake --build build --config Release
+build\Release\ChipsChallenge.exe
+
+# Linux: needs the SDL2 build dependencies (see .github/workflows/build.yml); music is silent on Linux
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ```
 
-On a Mac this gives `build/ChipsChallenge.app` (arm64 by default on Apple Silicon).
+SDL2 and FreeType are downloaded and built automatically.
 
-Developer options: `--data DIR` (data folder), `--import PATH`, `--headless`, `--script FILE`
-(timed input and screenshots), `--frames DIR`, `--trace-api A,B`, `--timescale N`.
+Command-line options:
 
-## Licence
+| Option | Meaning |
+|---|---|
+| `--import <.zip, folder or CHIPS.EXE>` | import the game files (a bare `.zip` path works too, e.g. drag onto the app) |
+| `--data <folder>` | keep the imported game, progress and log in this folder instead of the default |
+| `--scale <n>` | initial window scale |
 
-GPL-3.0. The UI fonts are renamed subsets of the Liberation fonts (SIL Open Font Licence).
-*Chip's Challenge* is © Epyx and Microsoft; this project is not affiliated with either and contains
-none of the game's files.
+For testing and bug reports: `--headless` (no window or sound), `--script <file>` (scripted input, one
+`<milliseconds> <command>` per line: `click x y`, `move x y`, `key <vk>`, `down <vk>`, `up <vk>`, `type <text>`,
+`menu Level/Go To`, `shot file.ppm`, `tree`, `quit`), `--max-ms <ms>`, `--timescale <x>` (run the clock faster),
+`--trace` and `--trace-api <Name,Name,…>` (log Windows calls to `chips.log`).
+
+Every push is built for macOS, Windows and Linux by GitHub Actions (`.github/workflows/build.yml`). To publish a
+release, raise the version in `CMakeLists.txt` and add a section for it to `CHANGELOG.md` in the same push: the build
+then creates release `vX.Y.Z` with the Mac and Windows downloads. Pushes that only change documentation aren't built.
+
+### Repository layout
+
+```
+src/        the 16-bit Windows runtime and platform layer (C++17, SDL2, FreeType)
+  cpu.*       386 + x87 interpreter          ne.cpp      NE program and DLL loader
+  kernel*.cpp KERNEL, DOS calls, local heaps user.cpp    windows, messages, timers, keyboard
+  gdi.cpp     drawing, palettes, DIBs        font.cpp    TrueType text
+  menu.cpp    menus                          controls.cpp, dialog.cpp  dialogs
+  mmsystem.cpp, midi.cpp  sound, MCI sequencer   host_midi.cpp  system MIDI synth
+  winhelp.cpp help files and viewer          chipsapi.cpp  functions added for this game
+  importer.cpp, welcome.cpp  game import and first-run screen
+  gameicon.cpp  the game's icon from your copy   platform*.cpp/.mm  file picker, Finder icon
+res/        Windows resources (version from CMakeLists.txt), macOS Info.plist
+fonts/      open-licensed UI fonts (SIL OFL 1.1)
+docs/       screenshot.jpg
+```
+
+## License and legal
+
+The source code in this repository is licensed under the **GNU General Public License v3.0** (see [LICENSE](LICENSE)).
+SDL2 is used under the zlib license and FreeType under the FreeType License. The fonts in `fonts/` are renamed
+subsets of the Liberation fonts, under the SIL Open Font License 1.1.
+
+This is an unofficial fan project. It is not affiliated with or endorsed by Microsoft, Epyx, or any current rights
+holder. *Chip's Challenge* is a trademark of its respective owner. Apart from the screenshot in `docs/`, the
+repository and downloads contain no original game material; you need your own copy of the game to play.

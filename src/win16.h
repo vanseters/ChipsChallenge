@@ -135,7 +135,7 @@ struct FontInst {
     int textWidth(const std::string& s);
 };
 std::shared_ptr<FontInst> fontCreate(const uint8_t* logfont);
-bool fontInit(const std::string& yukonTtfPath);
+bool fontInit();
 
 // ---------------------------------------------------------------------------
 // USER

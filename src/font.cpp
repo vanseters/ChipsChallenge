@@ -24,10 +24,9 @@ extern const unsigned char font_YTSerif_Bold[];
 extern const unsigned int font_YTSerif_Bold_len;
 
 static FT_Library g_ft = nullptr;
-static FT_Face g_sans = nullptr, g_sansBold = nullptr, g_serif = nullptr, g_serifBold = nullptr, g_yukon = nullptr;
-static std::vector<uint8_t> g_yukonData;
+static FT_Face g_sans = nullptr, g_sansBold = nullptr, g_serif = nullptr, g_serifBold = nullptr;
 
-bool fontInit(const std::string& yukonTtf) {
+bool fontInit() {
     if (!g_ft && FT_Init_FreeType(&g_ft)) return false;
     auto mem = [](const unsigned char* d, unsigned n, FT_Face* f) { FT_New_Memory_Face(g_ft, d, (FT_Long)n, 0, f); };
     if (!g_sans) {
@@ -35,11 +34,6 @@ bool fontInit(const std::string& yukonTtf) {
         mem(font_YTSans_Bold, font_YTSans_Bold_len, &g_sansBold);
         mem(font_YTSerif_Regular, font_YTSerif_Regular_len, &g_serif);
         mem(font_YTSerif_Bold, font_YTSerif_Bold_len, &g_serifBold);
-    }
-    if (!yukonTtf.empty() && !g_yukon) {
-        std::ifstream f(yukonTtf, std::ios::binary);
-        g_yukonData.assign(std::istreambuf_iterator<char>(f), {});
-        if (!g_yukonData.empty()) FT_New_Memory_Face(g_ft, g_yukonData.data(), (FT_Long)g_yukonData.size(), 0, &g_yukon);
     }
     return g_sans != nullptr;
 }
@@ -61,7 +55,6 @@ const Glyph& FontInst::glyph(uint8_t ch) {
         FT_Set_Pixel_Sizes(face, 0, (FT_UInt)pixelSize);
         uint32_t cp = cp1252(ch);
         FT_UInt gi = FT_Get_Char_Index(face, cp);
-        if (!gi && cp < 0x80 && face == g_yukon) gi = FT_Get_Char_Index(face, cp + 0xf000);
         if (!FT_Load_Glyph(face, gi, FT_LOAD_TARGET_MONO | (synthBold || italic ? FT_LOAD_NO_BITMAP : 0))) {
             FT_GlyphSlot slot = face->glyph;
             if (slot->format == FT_GLYPH_FORMAT_OUTLINE) {
@@ -114,13 +107,10 @@ std::shared_ptr<FontInst> fontCreate(const uint8_t* lf) {
     std::string up = upper(f->face);
     bool bold = f->weight >= 600;
     FT_Face ft;
-    bool isYukon = up.find("YUKON") != std::string::npos && g_yukon;
-    if (up.find("YUKON FONT-BOLD") != std::string::npos) bold = true;
     bool serif = up.find("TIMES") != std::string::npos || up.find("TMS RMN") != std::string::npos ||
                  (up.find("SERIF") != std::string::npos && up.find("SANS") == std::string::npos) ||
                  (up.empty() && (f->pitchFamily & 0xf0) == 0x10);
-    if (isYukon) { ft = g_yukon; f->synthBold = bold; }
-    else if (serif) ft = bold ? g_serifBold : g_serif;
+    if (serif) ft = bold ? g_serifBold : g_serif;
     else ft = bold ? g_sansBold : g_sans;
     if (!ft) ft = g_sans;
     f->ftFace = ft;

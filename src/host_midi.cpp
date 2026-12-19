@@ -100,24 +100,9 @@ void midiClose() {
 
 #else
 // Other systems: no synthesizer is used; the music is silent but plays (and notifies) normally.
-// CHIPS_MIDILOG=path records the messages, for testing.
-#include <chrono>
-#include <cstdio>
-#include <cstdlib>
-
 namespace host {
-static FILE* g_log = nullptr;
-static std::chrono::steady_clock::time_point g_t0;
-bool midiOpen() {
-    if (!g_log && getenv("CHIPS_MIDILOG")) { g_log = fopen(getenv("CHIPS_MIDILOG"), "w"); g_t0 = std::chrono::steady_clock::now(); }
-    return true;
-}
-void midiShort(uint32_t msg) {
-    if (!g_log) return;
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_t0).count();
-    fprintf(g_log, "%lld %06X\n", (long long)ms, (unsigned)msg);
-    fflush(g_log);
-}
-void midiClose() { if (g_log) { fclose(g_log); g_log = nullptr; } }
+bool midiOpen() { return true; }
+void midiShort(uint32_t) {}
+void midiClose() {}
 }  // namespace host
 #endif

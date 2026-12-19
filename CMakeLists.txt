@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ChipsChallenge VERSION 1.0.0 LANGUAGES C CXX)
+project(ChipsChallenge VERSION 1.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,13 +31,14 @@ if(WIN32)
   if(MSVC)
     set(YT_MANIFEST res/chipschallenge.manifest)
   endif()
-  add_executable(ChipsChallenge WIN32 ${YT_SOURCES} res/chipschallenge.rc ${YT_MANIFEST})
+  configure_file(res/chipschallenge.rc.in ${CMAKE_CURRENT_BINARY_DIR}/chipschallenge.rc @ONLY)
+  add_executable(ChipsChallenge WIN32 ${YT_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/chipschallenge.rc ${YT_MANIFEST})
   target_link_libraries(ChipsChallenge PRIVATE comdlg32 winmm)
 elseif(APPLE)
   # Objective-C++ file picker compiled in C++ mode with -x objective-c++ (enable_language(OBJCXX) would
   # leak C++ flags onto SDL's Objective-C sources).
-  set_source_files_properties(src/filepicker_mac.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++")
-  add_executable(ChipsChallenge MACOSX_BUNDLE ${YT_SOURCES} src/filepicker_mac.mm)
+  set_source_files_properties(src/platform_mac.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++")
+  add_executable(ChipsChallenge MACOSX_BUNDLE ${YT_SOURCES} src/platform_mac.mm)
   target_link_libraries(ChipsChallenge PRIVATE "-framework AppKit" "-framework AudioToolbox" "-framework CoreAudio")
   set_target_properties(ChipsChallenge PROPERTIES
     OUTPUT_NAME "ChipsChallenge"
@@ -107,3 +108,5 @@ if(UNIX AND NOT APPLE)
 endif()
 
 install(TARGETS ChipsChallenge BUNDLE DESTINATION . RUNTIME DESTINATION .)
+
+target_compile_definitions(ChipsChallenge PRIVATE CHIPS_VERSION="${PROJECT_VERSION}")

@@ -1,5 +1,5 @@
-// Windows 3.1 KERNEL functions used by the Visual Basic 3 runtime (beyond what the original runtime had):
-// local heaps, selectors, profiles, resources by file.
+// More Windows 3.1 KERNEL functions: local heaps (Chip's Challenge and WEP4UTIL.DLL use LocalAlloc etc.),
+// selectors, tasks, profiles, resources by file, directories.
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
@@ -145,7 +145,7 @@ static uint16_t localDeref(LocalHeap* h, uint16_t hnd) {
     return h->used.count(hnd) ? hnd : 0;
 }
 
-void registerVbApi(Emu& e) {
+void registerKernel2(Emu& e) {
     auto K = [&](int ord, const char* name, int ab, std::function<void(Emu&, Args&)> fn) { e.registerApi("KERNEL", ord, name, ab, fn); };
 
     // ---- local heap

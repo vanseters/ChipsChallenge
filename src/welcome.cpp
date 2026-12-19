@@ -16,36 +16,6 @@ namespace w16 {
 
 void present();
 
-static std::vector<std::string> candidateSources() {
-    std::vector<std::string> dirs;
-    if (char* b = SDL_GetBasePath()) {
-        dirs.push_back(b);
-        fs::path p(b);
-        // macOS: also look next to the .app bundle
-        for (int i = 0; i < 3 && p.has_parent_path(); i++) { p = p.parent_path(); dirs.push_back(p.string()); }
-        SDL_free(b);
-    }
-    const char* home = getenv("HOME");
-#ifdef _WIN32
-    if (!home) home = getenv("USERPROFILE");
-#endif
-    if (home) for (const char* sub : {"Downloads", "Desktop", "Documents"}) dirs.push_back(std::string(home) + "/" + sub);
-    std::vector<std::string> out;
-    for (auto& d : dirs) {
-        std::error_code ec;
-        for (auto& e : fs::directory_iterator(d, ec)) {
-            std::string n = e.path().filename().string();
-            std::string l = n;
-            for (auto& c : l) c = (char)tolower((unsigned char)c);
-            if (l.find("chip") == std::string::npos) continue;
-            std::error_code ec2;
-            if (l.size() > 4 && l.substr(l.size() - 4) == ".zip") out.push_back(e.path().string());
-            else if (e.is_directory(ec2) && fs::exists(e.path() / "CHIPS.EXE", ec2)) out.push_back(e.path().string());
-        }
-    }
-    return out;
-}
-
 static void drawCentered(int y, const std::string& s, uint8_t color, FontInst* f) {
     int w = f->textWidth(s);
     drawTextScreen((Sys::W - w) / 2, y, s, color, f, Rect(0, 0, Sys::W, Sys::H));
@@ -108,12 +78,6 @@ static void drawScreen(const std::string& status, float progress, bool busy, con
     drawCentered(440, "Chip's Challenge is (C) Epyx and Microsoft. This program needs your own copy of the game.", C_SKYBLUE, body.get());
 }
 
-void writeScreenshot(const std::string& path);
-void welcomeShot(const std::string& path) {
-    drawScreen("", 0, false, Rect(220, 220, 420, 252), false);
-    writeScreenshot(path);
-}
-
 bool runWelcome(const std::string& dataDir, std::string& error) {
     g_sys.cursor = 0;
     Rect button(220, 220, 420, 252);
@@ -139,12 +103,6 @@ bool runWelcome(const std::string& dataDir, std::string& error) {
         if (!ok) status = err;
         return ok;
     };
-    // auto-detect
-    for (auto& c : candidateSources()) {
-        status = "Found " + fs::path(c).filename().string();
-        if (doImport(c)) return true;
-    }
-    status.clear();
     bool hover = false;
     for (;;) {
         host::Event ev;

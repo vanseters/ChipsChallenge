@@ -23,3 +23,9 @@ chips-data/
 *.DAT
 *.zip
 *.ZIP
+*.dll
+*.hlp
+*.wav
+*.dat
+*.ini
+*.INI

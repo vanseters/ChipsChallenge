@@ -384,8 +384,6 @@ void audioClose() {
 }
 
 uint32_t audioQueue(const uint8_t* data, size_t bytes) {
-    static FILE* dump = getenv("CHIPS_WAVDUMP") ? fopen(getenv("CHIPS_WAVDUMP"), "wb") : nullptr;
-    if (dump && data) { fwrite(data, 1, bytes, dump); fflush(dump); }
     std::lock_guard<std::mutex> lk(g_amx);
     Buf b;
     b.id = g_nextId++;

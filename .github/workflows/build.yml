@@ -2,8 +2,23 @@ name: build
 
 on:
   push:
+    branches: [main]
+    paths-ignore:           # documentation-only changes don't need new builds
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
+
+# read-only by default; only the release job below may write (to publish a release)
+permissions:
+  contents: read
 
 jobs:
   macos-arm64:
@@ -14,10 +29,6 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Build
         run: cmake --build build --config Release -j 4
-      - name: Check the binary
-        run: |
-          file build/ChipsChallenge.app/Contents/MacOS/ChipsChallenge
-          otool -L build/ChipsChallenge.app/Contents/MacOS/ChipsChallenge
       - name: Package (disk image)
         run: |
           codesign --force --deep -s - build/ChipsChallenge.app   # ad-hoc signature (required on Apple Silicon)
@@ -59,42 +70,43 @@ jobs:
           name: ChipsChallenge-Linux-x64
           path: build/ChipsChallenge
 
-  # Every change to main replaces the "latest build" download page (the repo's Releases page)
+  # A push to main whose version (CMakeLists.txt) has no release yet publishes release vX.Y.Z, with that
+  # version's section of CHANGELOG.md and the install instructions from .github/release-install.md.
+  # It becomes GitHub's "latest" release. Pushes that don't change the version publish nothing.
   release:
     needs: [macos-arm64, windows-x64]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v7
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Publish download page
+      - uses: actions/checkout@v5
+      - name: Check for a new version
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<'EOF'
-          ## How to install
-
-          **You need:** a Mac with Apple Silicon (M1 or newer, macOS 11+) or a 64-bit Windows 10/11 PC, and your own copy of *Chip's Challenge* for Windows 3.1 (from Microsoft Entertainment Pack 4 or The Best of Microsoft Entertainment Pack): its .zip archive, or the folder with CHIPS.EXE, CHIPS.DAT and WEP4UTIL.DLL.
-
-          ### Mac
-          1. Download **ChipsChallenge-Mac.dmg** below and open it.
-          2. Drag **Chip's Challenge** onto the **Applications** folder, then open it from Applications.
-          3. The first time, macOS says it can't verify the app. Click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
-
-          ### Windows
-          1. Download **ChipsChallenge-Windows.exe** below (if your browser warns about it, choose **Keep**). There is nothing to install.
-          2. Double-click it. If a blue "Windows protected your PC" box appears, click **More info → Run anyway**. You only need to do this once.
-
-          ### First launch (both)
-          Click **Choose game files…** and select the .zip, or CHIPS.EXE in the game's folder (you can also drag either onto the window). The game files are copied (about 0.5 MB), then the game starts.
-
-          Music and sound effects start switched off, as in the original: turn them on in the **Options** menu.
-          EOF
-          gh release delete latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create latest dist/ChipsChallenge-Mac.dmg dist/ChipsChallenge-Windows.exe \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Chip's Challenge (latest build)" --notes-file notes.md
+          VERSION=$(sed -n 's/^project(ChipsChallenge VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already released"; echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v7
+        if: steps.version.outputs.new == 'true'
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > changes.md
+          [ -s changes.md ] || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
+          { echo "## What's new in $VERSION"; cat changes.md; echo; cat .github/release-install.md; } > notes.md
+          gh release create "v$VERSION" dist/ChipsChallenge-Mac.dmg dist/ChipsChallenge-Windows.exe \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Chip's Challenge $VERSION" \
+            --notes-file notes.md --latest

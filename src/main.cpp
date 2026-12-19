@@ -9,10 +9,15 @@
 #include <sstream>
 
 #include "emu.h"
+#include "gameicon.h"
 #include "host.h"
 #include "importer.h"
 #include "vfs.h"
 #include "win16.h"
+
+#ifndef CHIPS_VERSION
+#define CHIPS_VERSION "dev"
+#endif
 
 namespace fs = std::filesystem;
 using namespace w16;
@@ -24,7 +29,6 @@ void setLogFile(FILE* f);
 void writeScreenshot(const std::string& path);
 bool runWelcome(const std::string& dataDir, std::string& error);
 Wnd* mainAppWindow();
-void welcomeShot(const std::string& path);
 void registerExtra(Emu& e);
 void userTaskExit(uint16_t task);
 void midiShutdown();
@@ -33,43 +37,19 @@ extern int g_kbDelay, g_kbSpeed;
 
 static std::string g_dataDir;
 
-// Sets the window icon from the launcher's own icon resource (a 16-colour Windows icon).
-static void loadExeIcon(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), {});
-    auto r16 = [&](size_t o) { return o + 1 < d.size() ? (uint32_t)(d[o] | (d[o + 1] << 8)) : 0u; };
-    auto r32 = [&](size_t o) { return r16(o) | (r16(o + 2) << 16); };
-    if (d.size() < 0x40) return;
-    uint32_t ne = r32(0x3c);
-    if (ne + 0x40 > d.size()) return;
-    uint32_t rt = ne + r16(ne + 0x24);
-    int shift = (int)r16(rt);
-    // find the first RT_ICON (3) resource
-    uint32_t p = rt + 2, off = 0, len = 0;
-    while (p + 8 <= d.size() && r16(p)) {
-        uint32_t type = r16(p), cnt = r16(p + 2);
-        if (type == 0x8003 && cnt) { off = r16(p + 8) << shift; len = r16(p + 10) << shift; break; }
-        p += 8 + 12 * cnt;
-    }
-    if (!off || off + 40 > d.size()) return;
-    int w = (int)r32(off + 4), h = (int)r32(off + 8) / 2, bpp = (int)r16(off + 14);
-    if (w <= 0 || h <= 0 || w > 256 || h > 256 || (bpp != 4 && bpp != 8 && bpp != 1)) return;
-    int nc = 1 << bpp;
-    size_t pal = off + r32(off), xr = pal + 4 * nc;
-    int xs = ((w * bpp + 31) / 32) * 4, as = ((w + 31) / 32) * 4;
-    size_t an = xr + (size_t)xs * h;
-    if (an + (size_t)as * h > d.size() || an + (size_t)as * h > off + len + 16) return;
-    std::vector<uint32_t> px((size_t)w * h);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            int sy = h - 1 - y;
-            int v = bpp == 4 ? ((d[xr + sy * xs + x / 2] >> ((x & 1) ? 0 : 4)) & 15)
-                  : bpp == 8 ? d[xr + sy * xs + x] : ((d[xr + sy * xs + x / 8] >> (7 - (x & 7))) & 1);
-            bool transparent = (d[an + sy * as + x / 8] >> (7 - (x & 7))) & 1;
-            size_t c = pal + 4 * v;
-            px[y * w + x] = transparent ? 0 : (0xff000000u | (d[c + 2] << 16) | (d[c + 1] << 8) | d[c]);
-        }
-    host::setIcon(px.data(), w, h);
+// The game's own icon from the imported CHIPS.EXE: on the Mac a rounded tile for the Dock and the .app in
+// Finder; elsewhere the 32x32 picture at twice its size for the window and taskbar.
+static void applyGameIcon(const std::string& exePath) {
+    Icon icon;
+    if (!loadGameIcon(exePath, icon)) return;
+#ifdef __APPLE__
+    Icon tile = macTile(icon);
+    host::setIcon(tile.argb.data(), tile.w, tile.h);
+    host::setAppFileIcon(tile.argb.data(), tile.w, tile.h);
+#else
+    Icon big = scaleIcon(icon, 2);
+    host::setIcon(big.argb.data(), big.w, big.h);
+#endif
 }
 
 namespace w16 { void composeFrame(std::vector<uint32_t>& rgba); }
@@ -93,9 +73,8 @@ struct ScriptStep {
 
 int main(int argc, char** argv) {
     bool headless = false;
-    std::string importPath, framesDir, scriptPath, program;
+    std::string importPath, scriptPath, program;
     int scale = 0;
-    int frameEvery = 1000;
     uint32_t maxMs = 0;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
@@ -109,8 +88,6 @@ int main(int argc, char** argv) {
         else if (a == "--data" && i + 1 < argc) g_dataDir = argv[++i];
         else if (a == "--import" && i + 1 < argc) importPath = argv[++i];
         else if (a == "--run" && i + 1 < argc) program = argv[++i];
-        else if (a == "--frames" && i + 1 < argc) framesDir = argv[++i];
-        else if (a == "--frame-every" && i + 1 < argc) frameEvery = atoi(argv[++i]);
         else if (a == "--script" && i + 1 < argc) scriptPath = argv[++i];
         else if (a == "--scale" && i + 1 < argc) scale = atoi(argv[++i]);
         else if (a == "--max-ms" && i + 1 < argc) maxMs = (uint32_t)atoi(argv[++i]);
@@ -133,7 +110,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    fontInit("");
+    fontInit();
     setStaticColors();
 
     // first-run import of the game files
@@ -177,7 +154,15 @@ int main(int argc, char** argv) {
     g_vfs.curDrive = program[0];
     g_vfs.curDir[program[0]] = program.substr(2, program.rfind('\\') - 2);
     if (g_vfs.curDir[program[0]].empty()) g_vfs.curDir[program[0]] = "\\";
-    loadExeIcon(g_vfs.toHost(program));
+    {
+        std::string host = g_vfs.toHost(program);
+        std::ifstream f(host, std::ios::binary);
+        std::vector<uint8_t> image((std::istreambuf_iterator<char>(f)), {});
+        uint32_t fnv = 2166136261u;  // identifies the game build in problem reports
+        for (uint8_t c : image) fnv = (fnv ^ c) * 16777619u;
+        logf("Chip's Challenge port %s; CHIPS.EXE %zu bytes, FNV-1a %08x", CHIPS_VERSION, image.size(), fnv);
+        applyGameIcon(host);
+    }
 
     Emu emu;
     emu.builtinModules = {"KERNEL", "USER", "GDI", "KEYBOARD", "MMSYSTEM", "WIN87EM", "COMMDLG", "SOUND", "SYSTEM", "SHELL", "TOOLHELP", "DISPLAY", "MOUSE"};
@@ -231,8 +216,6 @@ int main(int argc, char** argv) {
         }
     }
     size_t scriptPos = 0;
-    uint32_t nextFrame = 0;
-    int frameNo = 0;
     emu.idleHook = [&]() {
         uint32_t t = nowMs();
         while (scriptPos < script.size() && script[scriptPos].t <= t) {
@@ -259,8 +242,8 @@ int main(int argc, char** argv) {
                     host::Event tx; tx.type = host::Event::Text; tx.text = std::string(1, c); host::inject(tx);
                     ev.type = host::Event::KeyUp; host::inject(ev);
                 }
-            } else if (st.cmd == "shot" && !framesDir.empty()) {
-                writePPM(framesDir + "/" + st.s + ".ppm");
+            } else if (st.cmd == "shot") {  // shot <file.ppm>
+                writePPM(st.s);
             } else if (st.cmd == "menu") {
                 // "menu Help/Help Contents" - chooses a menu command by name
                 Wnd* mw = mainAppWindow();
@@ -295,42 +278,13 @@ int main(int argc, char** argv) {
                 };
                 dump(g_sys.desktop, 0);
                 logf("focus %04X active %04X capture %04X", g_sys.focus, g_sys.active, g_sys.capture);
-            } else if (st.cmd == "bitmaps" && !framesDir.empty()) {
-                for (auto& kv : g_sys.objs) {
-                    GdiObj* o = kv.second.get();
-                    if (o->type != GdiType::Bitmap || o->bw < 32 || o->bh < 32) continue;
-                    char name[64];
-                    snprintf(name, sizeof name, "/bm_%04X_%dx%d.ppm", kv.first, o->bw, o->bh);
-                    FILE* f = fopen((framesDir + name).c_str(), "wb");
-                    if (!f) continue;
-                    fprintf(f, "P6\n%d %d\n255\n", o->bw, o->bh);
-                    for (uint8_t v : o->bits) {
-                        uint8_t c[3];
-                        if (o->bpp == 1) c[0] = c[1] = c[2] = v ? 255 : 0;
-                        else { c[0] = g_sys.syspal[v][0]; c[1] = g_sys.syspal[v][1]; c[2] = g_sys.syspal[v][2]; }
-                        fwrite(c, 1, 3, f);
-                    }
-                    fclose(f);
-                }
             } else if (st.cmd == "quit") {
                 emu.quit = true;
             }
         }
-        if (!framesDir.empty() && frameEvery > 0 && t >= nextFrame) {
-            char name[64];
-            snprintf(name, sizeof name, "/f%04d.ppm", frameNo++);
-            writePPM(framesDir + name);
-            nextFrame = t + (uint32_t)frameEvery;
-        }
         if (maxMs && t > maxMs) emu.quit = true;
     };
 
-    if (const char* tr = getenv("CHIPS_TRACE")) {
-        unsigned sel, lo, hi, n = 2000;
-        if (sscanf(tr, "%x:%x-%x:%u", &sel, &lo, &hi, &n) >= 3) {
-            emu.cpu->dbgSel = (uint16_t)sel; emu.cpu->dbgLo = (uint16_t)lo; emu.cpu->dbgHi = (uint16_t)hi; emu.cpu->dbgCount = (int)n;
-        }
-    }
     uint32_t quitAt = 0;
     emu.cpu->periodic = [&]() {
         uint32_t t = nowMs();
@@ -361,7 +315,6 @@ int main(int argc, char** argv) {
     }
     if (!emu.cpu->fault.empty() && !emu.quit) {
         logf("emulation stopped: %s", emu.cpu->fault.c_str());
-        if (!framesDir.empty()) writePPM(framesDir + "/fault.ppm");
         host::errorBox("Chip's Challenge", "The game stopped unexpectedly:\n" + emu.cpu->fault +
                                           "\n\nDetails are in chips.log in:\n" + g_dataDir);
     }
